@@ -117,7 +117,8 @@ def identity(report, run, selected, sdk):
         raise ValueError("SDK result lane does not match the request")
     # A legacy, unqualified current request can still consume an older bundle.
     # An explicit major or non-current request must prove the full identity.
-    if lane != "current" or selected.get("sdk_major") or "major" in report:
+    has_identity = any(key in report for key in ("lane", "major", "branch", "skipped_cases"))
+    if lane != "current" or selected.get("sdk_major") or has_identity:
         major = report.get("major")
         if type(major) is not int or major <= 0 or selected.get("sdk_major", str(major)) != str(major):
             raise ValueError("SDK result major does not match the request")

@@ -59,6 +59,18 @@ class BundleTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             result.identity(dict(self.report, lane="next"), self.run, self.selected, "go")
 
+    def test_only_legacy_current_reports_can_omit_major(self):
+        result.identity(self.report, self.run, self.selected, "go")
+        for field, value in (("lane", "current"), ("branch", "master"), ("skipped_cases", [])):
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, "major"):
+                result.identity(dict(self.report, **{field: value}), self.run, self.selected, "go")
+
+    def test_consistent_current_report_must_match_requested_major(self):
+        report = dict(self.report, lane="current", branch="master", major=4, version="4.5.2", skipped_cases=[])
+        result.identity(report, self.run, dict(self.selected, sdk_major="4"), "go")
+        with self.assertRaisesRegex(ValueError, "major does not match"):
+            result.identity(report, self.run, dict(self.selected, sdk_major="5"), "go")
+
     def test_go_rotation_checks_source_and_published_results(self):
         for lane, major, branch in (("current", 5, "main"), ("previous", 4, "main-v4")):
             selected = dict(self.selected, lane=lane, sdk_major=str(major))
