@@ -3,6 +3,10 @@ name: Validate published server SDK
 on:
   workflow_call:
     inputs:
+      lane:
+        description: Published branch role (current or previous).
+        type: string
+        default: current
       package-version:
         description: Exact stable version published by the SDK (X.Y.Z or vX.Y.Z).
         required: true
@@ -49,6 +53,7 @@ jobs:
       - name: Verify published release and inherited caller identity
         id: preflight
         env:
+          SDK_E2E_LANE: ${{ inputs.lane }}
           PACKAGE_VERSION: ${{ inputs.package-version }}
           CALLER_TOKEN: ${{ github.token }}
         shell: bash
@@ -78,6 +83,8 @@ jobs:
                   return json.load(response)
 
           def validate():
+              if os.environ['SDK_E2E_LANE'] not in ('current', 'previous'):
+                  raise ValueError('published validation requires current or previous')
               repository = os.environ['GITHUB_REPOSITORY']
               sha = os.environ['GITHUB_SHA']
               event_name = os.environ['GITHUB_EVENT_NAME']
@@ -146,9 +153,10 @@ jobs:
         id: e2e
         continue-on-error: true
         # Do not use ./ (that resolves in the SDK caller).
-        uses: rudderlabs/github-action-sdk-e2e@911613613dc0f5a09ab013e9cb5667190b0af0ca # retry initial run lookup after dispatch (#21)
+        uses: rudderlabs/github-action-sdk-e2e@2554e44d91b6a163e4ba3ca28cf30d9ddaf4d8b5 # SDK-7450 major verification
         with:
           token: ${{ steps.token.outputs.token }}
+          lane: ${{ inputs.lane }}
           package-version: ${{ steps.preflight.outputs.version }}
           suite: full
           timeout-seconds: '3000'
