@@ -153,7 +153,7 @@ jobs:
         id: e2e
         continue-on-error: true
         # Do not use ./ (that resolves in the SDK caller).
-        uses: rudderlabs/github-action-sdk-e2e@2554e44d91b6a163e4ba3ca28cf30d9ddaf4d8b5 # SDK-7450 major verification
+        uses: rudderlabs/github-action-sdk-e2e@406c59e608d7e6568f71902312d074d6ae7a431e # SDK-7450 major verification
         with:
           token: ${{ steps.token.outputs.token }}
           lane: ${{ inputs.lane }}
