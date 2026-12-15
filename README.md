@@ -14,7 +14,18 @@ Omitting `lane` keeps the original dispatch payload and validates the current
 major. Set `lane: next` for Go v5 source commits or PR merge candidates. The
 result must identify the requested lane and module, even when both SDKs declare
 the same version. The verified `report` includes `skipped_cases` with the case
-name and required behavior. Published packages remain current-only.
+name and required behavior.
+
+After a repository rotates, pass `lane: current` and `sdk-major: '5'` for a Go
+release PR into `main`. Use `lane: previous` and `sdk-major: '4'` for a patch PR
+into `main-v4`. The central mapping controls which majors are enabled. The
+caller cannot select a branch by name. A mismatched base, module, major, or
+result fails validation. The SDK's source version can lag its module major.
+
+For a published release or manual tag retry, pass `lane: previous` to the
+reusable published workflow for maintenance releases. An exact tag supplies
+the major. Current remains the default. Published `next` is unsupported.
+Retire the comparison workflow when the integration branch becomes current.
 
 For an opt-in comparison, apply `run-sdk-e2e` to a same-repository PR targeting
 `v5.0.0`. Run two jobs with fail-fast disabled. Only the current job supplies

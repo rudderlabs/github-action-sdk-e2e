@@ -9,8 +9,10 @@ inputs:
     description: Full live delivery for the selected SDK through an isolated dev pipeline.
     default: full
   lane:
-    description: SDK major to validate. Only Go source candidates support next.
+    description: Branch role to validate (current, next or previous).
     default: current
+  sdk-major:
+    description: Expected major number. Required for previous source candidates.
   baseline-sha:
     description: Exact current Go commit for a labeled v5 comparison only.
   package-version:
@@ -49,6 +51,7 @@ runs:
       env:
         ACTION_PATH: ${{ github.action_path }}
         GH_TOKEN: ${{ inputs.token }}
+        SDK_E2E_MAJOR: ${{ inputs.sdk-major }}
         SDK_E2E_LANE: ${{ inputs.lane }}
         SDK_E2E_BASELINE_SHA: ${{ inputs.baseline-sha }}
         SDK_E2E_SUITE: ${{ inputs.suite }}

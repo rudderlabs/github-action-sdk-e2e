@@ -55,6 +55,24 @@ class InputTests(unittest.TestCase):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 dispatch.inputs({**ENVIRONMENT, "SDK_E2E_LANE": "next", **change})
 
+    def test_maintenance_pr_requires_matching_base_and_major(self):
+        env = dict(ENVIRONMENT, GITHUB_EVENT_NAME="pull_request", GITHUB_REF="refs/pull/42/merge",
+                   GITHUB_BASE_REF="main-v4", SDK_E2E_LANE="previous", SDK_E2E_MAJOR="4")
+        selected = dispatch.inputs(env)
+        self.assertEqual((selected["source_pr"], selected["lane"], selected["sdk_major"]), ("42", "previous", "4"))
+        self.assertTrue(selected["request_id"].endswith("-previous"))
+        for change in ({"GITHUB_BASE_REF": "main"}, {"SDK_E2E_MAJOR": "5"}, {"SDK_E2E_MAJOR": ""},
+                       {"SDK_E2E_MAJOR": "04"}, {"SDK_E2E_LANE": "current"}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                dispatch.inputs(dict(env, **change))
+
+    def test_published_maintenance_dispatch_binds_major(self):
+        env = dict(ENVIRONMENT, SDK_E2E_LANE="previous", SDK_E2E_PACKAGE_VERSION="v4.5.3")
+        selected = dispatch.inputs(env)
+        self.assertEqual((selected["lane"], selected["sdk_major"]), ("previous", "4"))
+        with self.assertRaises(ValueError):
+            dispatch.inputs(dict(env, SDK_E2E_MAJOR="5"))
+
     def test_push_release_and_manual_events_use_the_exact_event_sha(self):
         for event in ("push", "release", "workflow_dispatch"):
             with self.subTest(event=event):

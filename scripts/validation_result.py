@@ -115,10 +115,26 @@ def identity(report, run, selected, sdk):
     # Earlier current-only workflows have no lane field.
     if not isinstance(report, dict) or report.get("lane", "current") != lane:
         raise ValueError("SDK result lane does not match the request")
-    if lane == "next":
-        if sdk != "go" or mode != "candidate" or not isinstance(report.get("skipped_cases"), list):
-            raise ValueError("invalid next Go candidate evidence")
-        package = "github.com/rudderlabs/analytics-go/v5"
+    # A legacy, unqualified current request can still consume an older bundle.
+    # An explicit major or non-current request must prove the full identity.
+    if lane != "current" or selected.get("sdk_major") or "major" in report:
+        major = report.get("major")
+        if type(major) is not int or major <= 0 or selected.get("sdk_major", str(major)) != str(major):
+            raise ValueError("SDK result major does not match the request")
+        if report.get("lane") != lane:
+            raise ValueError("missing SDK lane evidence")
+        branch = report.get("branch")
+        if ((lane == "previous" and branch != f"main-v{major}")
+                or (lane == "current" and branch not in ("main", "master"))
+                or (lane == "next" and (mode != "candidate" or branch != f"v{major}.0.0"))):
+            raise ValueError("invalid SDK result branch")
+        if mode == "published" and selected["package_version"].removeprefix("v").split(".")[0] != str(major):
+            raise ValueError("published version does not match the reported major")
+        if sdk == "go":
+            if (major not in (4, 5) or not isinstance(report.get("skipped_cases"), list)
+                    or (lane == "next" and major != 5)):
+                raise ValueError("invalid Go major or applicability evidence")
+            package = f"github.com/rudderlabs/analytics-go/v{major}"
     if sdk != expected_sdk:
         raise ValueError("SDK artifact name does not match the caller repository")
     expected = {"schema_version": 2, "pipeline_mode": "ephemeral", "request_id": selected["request_id"], "sdk": sdk,

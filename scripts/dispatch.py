@@ -69,8 +69,13 @@ def inputs(environment):
 
     lane = environment.get("SDK_E2E_LANE", "current")
     version = environment.get("SDK_E2E_PACKAGE_VERSION", "")
-    if lane not in ("current", "next"):
-        raise ValueError("lane must be current or next")
+    major = environment.get("SDK_E2E_MAJOR", "")
+    if lane not in ("current", "next", "previous"):
+        raise ValueError("lane must be current, next or previous")
+    if major and not re.fullmatch(r"[1-9][0-9]*", major):
+        raise ValueError("sdk-major must be a positive major number")
+    if lane == "previous" and not major and not version:
+        raise ValueError("previous source candidates require sdk-major")
     if lane == "next" and (repository != "rudderlabs/analytics-go" or version):
         raise ValueError("next requires a Go source candidate")
 
@@ -93,9 +98,9 @@ def inputs(environment):
     correlation = f"{repository.split('/')[1]}-{run_id}-{attempt}-{sha}"
     selected = {"selection": "auto", "source_repository": repository, "source_sha": sha,
                 "suite": suite, "request_id": correlation}
-    if lane == "next":
+    if lane != "current":
         selected["lane"] = lane
-        selected["request_id"] += "-next"
+        selected["request_id"] += f"-{lane}"
     if version:
         if not re.fullmatch(r"v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", version):
             raise ValueError("package-version must be an exact stable version (X.Y.Z or vX.Y.Z)")
@@ -103,6 +108,10 @@ def inputs(environment):
                 or environment.get("GITHUB_REF", "").startswith("refs/pull/")
                 or pr or merge_sha):
             raise ValueError("published-package validation cannot originate from a pull request")
+        if lane == "previous" and not major:
+            major = version.removeprefix("v").split(".")[0]
+        if major and version.removeprefix("v").split(".")[0] != major:
+            raise ValueError("package-version does not match sdk-major")
         selected["package_version"] = version
         selected["request_id"] += f"-published-{version}"
     if environment.get("GITHUB_EVENT_NAME") == "pull_request":
@@ -111,6 +120,11 @@ def inputs(environment):
             raise ValueError("pull_request validation requires a PR merge ref")
         if pr and (pr != match[1] or sha != environment.get("GITHUB_SHA")):
             raise ValueError("explicit PR candidate conflicts with the pull_request merge ref or SHA")
+        base = environment.get("GITHUB_BASE_REF", "")
+        if lane == "previous" and base != f"main-v{major}":
+            raise ValueError("maintenance PR base does not match sdk-major")
+        if lane != "previous" and base.startswith("main-v"):
+            raise ValueError("maintenance PRs require the previous lane")
         if not baseline:
             selected["source_pr"] = match[1]
     elif pr:
@@ -124,6 +138,8 @@ def inputs(environment):
                     or event["number"] != int(pr)):
                 raise ValueError("explicit PR candidate conflicts with the pull_request_target event PR number")
         selected["source_pr"] = pr
+    if major:
+        selected["sdk_major"] = major
     selected["request_id"] = selected["request_id"].replace(".", "_")
     return selected
 
