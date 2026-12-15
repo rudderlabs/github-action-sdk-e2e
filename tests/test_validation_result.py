@@ -46,6 +46,19 @@ class BundleTests(unittest.TestCase):
                        "artifact": {"source_tree": "b" * 40}, "delivery_passed": True,
                        "resources_destroyed": True, "cleanup_verified": True}
 
+    def test_lane_and_module_must_match_even_at_the_same_version(self):
+        result.identity(self.report, self.run, self.selected, "go")
+        selected = dict(self.selected, lane="next")
+        report = dict(self.report, lane="next", package="github.com/rudderlabs/analytics-go/v5",
+                      skipped_cases=[{"case": "TestIngestionRecovery/legacy-400", "requires": "legacy-retry"}])
+        result.identity(report, self.run, selected, "go")
+        for invalid in (self.report, dict(report, lane="current"), dict(report, skipped_cases=None),
+                        dict(report, package=self.report["package"])):
+            with self.assertRaises(ValueError):
+                result.identity(invalid, self.run, selected, "go")
+        with self.assertRaises(ValueError):
+            result.identity(dict(self.report, lane="next"), self.run, self.selected, "go")
+
     def package(self):
         data = b"exact tested native package"
         self.report["artifact"].update(package_file="candidate.tgz", package_sha256=hashlib.sha256(data).hexdigest(),

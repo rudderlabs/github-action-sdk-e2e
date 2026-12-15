@@ -8,6 +8,11 @@ inputs:
   suite:
     description: Full live delivery for the selected SDK through an isolated dev pipeline.
     default: full
+  lane:
+    description: SDK major to validate. Only Go source candidates support next.
+    default: current
+  baseline-sha:
+    description: Exact current Go commit for a labeled v5 comparison only.
   package-version:
     description: Exact stable published SDK package version to validate.
   pr-number:
@@ -44,6 +49,8 @@ runs:
       env:
         ACTION_PATH: ${{ github.action_path }}
         GH_TOKEN: ${{ inputs.token }}
+        SDK_E2E_LANE: ${{ inputs.lane }}
+        SDK_E2E_BASELINE_SHA: ${{ inputs.baseline-sha }}
         SDK_E2E_SUITE: ${{ inputs.suite }}
         SDK_E2E_PACKAGE_VERSION: ${{ inputs.package-version }}
         SDK_E2E_PR_NUMBER: ${{ inputs.pr-number }}

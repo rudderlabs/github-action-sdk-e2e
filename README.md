@@ -8,6 +8,21 @@ The test runner stays in the internal `rudderlabs/rudder-sdk-e2e-tests` reposito
 The action contains no test credentials or live pipeline configuration.
 Publishing an action on GitHub Marketplace is not required.
 
+## Comparing Go majors
+
+Omitting `lane` keeps the original dispatch payload and validates the current
+major. Set `lane: next` for Go v5 source commits or PR merge candidates. The
+result must identify the requested lane and module, even when both SDKs declare
+the same version. The verified `report` includes `skipped_cases` with the case
+name and required behavior. Published packages remain current-only.
+
+For an opt-in comparison, apply `run-sdk-e2e` to a same-repository PR targeting
+`v5.0.0`. Run two jobs with fail-fast disabled. Only the current job supplies
+`baseline-sha`, resolved from the current branch tip using the caller's read
+token. The central workflow checks branch ancestry. The next job uses the PR
+merge SHA and number as usual. Keep release gates separate from comparisons.
+Deploy the central workflow before updating callers to a reviewed action SHA.
+
 ## Usage
 
 Run on a Linux runner with Bash and Python 3.9–3.14. The action uses only the

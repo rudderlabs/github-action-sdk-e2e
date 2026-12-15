@@ -111,6 +111,14 @@ def read_entry(files, name, limit):
 def identity(report, run, selected, sdk):
     mode = "published" if selected.get("package_version") else "candidate"
     expected_sdk, package = IDENTITIES[selected["source_repository"]]
+    lane = selected.get("lane", "current")
+    # Earlier current-only workflows have no lane field.
+    if not isinstance(report, dict) or report.get("lane", "current") != lane:
+        raise ValueError("SDK result lane does not match the request")
+    if lane == "next":
+        if sdk != "go" or mode != "candidate" or not isinstance(report.get("skipped_cases"), list):
+            raise ValueError("invalid next Go candidate evidence")
+        package = "github.com/rudderlabs/analytics-go/v5"
     if sdk != expected_sdk:
         raise ValueError("SDK artifact name does not match the caller repository")
     expected = {"schema_version": 2, "pipeline_mode": "ephemeral", "request_id": selected["request_id"], "sdk": sdk,

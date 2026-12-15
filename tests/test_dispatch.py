@@ -23,6 +23,38 @@ ENVIRONMENT = {
 
 
 class InputTests(unittest.TestCase):
+    def test_comparison_keeps_next_bound_to_the_pr(self):
+        env = dict(ENVIRONMENT, GITHUB_EVENT_NAME="pull_request", GITHUB_REF="refs/pull/42/merge",
+                   GITHUB_BASE_REF="v5.0.0")
+        selected = dispatch.inputs(dict(env, SDK_E2E_LANE="next"))
+        self.assertEqual((selected["source_pr"], selected["source_sha"], selected["lane"]), ("42", SHA, "next"))
+        self.assertTrue(selected["request_id"].endswith("-next"))
+        self.assertNotIn("lane", dispatch.inputs(env))
+        event = {"action": "labeled", "label": {"name": "run-sdk-e2e"},
+                 "pull_request": {"head": {"repo": {"full_name": env["GITHUB_REPOSITORY"]}}}}
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "event.json"
+            path.write_text(json.dumps(event))
+            env.update(GITHUB_EVENT_PATH=str(path), SDK_E2E_BASELINE_SHA="b" * 40)
+            baseline = dispatch.inputs(env)
+            self.assertEqual(baseline["source_sha"], "b" * 40)
+            self.assertNotIn("source_pr", baseline)
+            for change in ({"GITHUB_BASE_REF": "main"}, {"SDK_E2E_LANE": "next"},
+                           {"SDK_E2E_BASELINE_SHA": "short"}, {"GITHUB_EVENT_NAME": "push"},
+                           {"SDK_E2E_MERGE_SHA": SHA, "SDK_E2E_PR_NUMBER": "42"}):
+                with self.subTest(change=change), self.assertRaises(ValueError):
+                    dispatch.inputs(dict(env, **change))
+            event["label"]["name"] = "other"
+            path.write_text(json.dumps(event))
+            with self.assertRaises(ValueError):
+                dispatch.inputs(env)
+
+    def test_reject_unsupported_lane_or_package(self):
+        for change in ({"SDK_E2E_LANE": "other"}, {"GITHUB_REPOSITORY": "rudderlabs/rudder-sdk-node"},
+                       {"SDK_E2E_PACKAGE_VERSION": "5.0.0"}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                dispatch.inputs({**ENVIRONMENT, "SDK_E2E_LANE": "next", **change})
+
     def test_push_release_and_manual_events_use_the_exact_event_sha(self):
         for event in ("push", "release", "workflow_dispatch"):
             with self.subTest(event=event):

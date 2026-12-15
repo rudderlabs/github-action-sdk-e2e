@@ -67,10 +67,35 @@ def inputs(environment):
         if not re.fullmatch(r"[0-9a-f]{40}", sha):
             raise ValueError("GITHUB_SHA must be a full lowercase commit SHA")
 
+    lane = environment.get("SDK_E2E_LANE", "current")
+    version = environment.get("SDK_E2E_PACKAGE_VERSION", "")
+    if lane not in ("current", "next"):
+        raise ValueError("lane must be current or next")
+    if lane == "next" and (repository != "rudderlabs/analytics-go" or version):
+        raise ValueError("next requires a Go source candidate")
+
+    baseline = environment.get("SDK_E2E_BASELINE_SHA", "")
+    if baseline:
+        if (repository != "rudderlabs/analytics-go" or lane != "current" or pr or version
+                or environment.get("GITHUB_EVENT_NAME") != "pull_request"
+                or environment.get("GITHUB_BASE_REF") != "v5.0.0"
+                or not re.fullmatch(r"[0-9a-f]{40}", baseline)):
+            raise ValueError("baseline-sha requires a Go v5 comparison")
+        with open(environment["GITHUB_EVENT_PATH"], encoding="utf-8") as event_file:
+            event = json.load(event_file)
+        if (event.get("action") != "labeled" or event.get("label", {}).get("name") != "run-sdk-e2e"
+                or event["pull_request"]["head"]["repo"]["full_name"] != repository):
+            raise ValueError("baseline-sha requires a labeled same-repository PR")
+        # Only the comparison baseline is a branch commit. The next candidate
+        # must still pass the central merge-ref and freshness checks.
+        sha = baseline
+
     correlation = f"{repository.split('/')[1]}-{run_id}-{attempt}-{sha}"
     selected = {"selection": "auto", "source_repository": repository, "source_sha": sha,
                 "suite": suite, "request_id": correlation}
-    version = environment.get("SDK_E2E_PACKAGE_VERSION", "")
+    if lane == "next":
+        selected["lane"] = lane
+        selected["request_id"] += "-next"
     if version:
         if not re.fullmatch(r"v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", version):
             raise ValueError("package-version must be an exact stable version (X.Y.Z or vX.Y.Z)")
@@ -86,7 +111,8 @@ def inputs(environment):
             raise ValueError("pull_request validation requires a PR merge ref")
         if pr and (pr != match[1] or sha != environment.get("GITHUB_SHA")):
             raise ValueError("explicit PR candidate conflicts with the pull_request merge ref or SHA")
-        selected["source_pr"] = match[1]
+        if not baseline:
+            selected["source_pr"] = match[1]
     elif pr:
         if environment.get("GITHUB_EVENT_NAME") == "pull_request_target":
             event_path = environment.get("GITHUB_EVENT_PATH")
@@ -131,6 +157,7 @@ def dispatch_and_wait(token, selected, timeout=3000, poll=15):
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
             summary.write(f"[Server SDK validation]({url})\n\nCommit: `{selected['source_sha']}`\n")
+            summary.write(f"\nLane: `{selected.get('lane', 'current')}`\n")
             if selected.get("package_version"):
                 summary.write(f"\nMode: published package `{selected['package_version']}`\n")
     # A newly dispatched run can briefly return 404 before the first successful GET.
