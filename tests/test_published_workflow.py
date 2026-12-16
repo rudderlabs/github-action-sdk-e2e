@@ -31,7 +31,7 @@ class PreflightTests(unittest.TestCase):
                       action="published", draft=False, prerelease=False, release_id=42,
                       published_at="2026-01-01T00:00:00Z", api_tag=None,
                       api_draft=False, api_prerelease=False, target_type="commit",
-                      target_sha=SHA, api_failure=None):
+                      target_sha=SHA, api_failure=None, lane="current"):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "output"
             event = Path(directory) / "event.json"
@@ -57,7 +57,7 @@ class PreflightTests(unittest.TestCase):
                     raise AssertionError(path)
                 return io.BytesIO(json.dumps(data).encode())
 
-            environment = {"GITHUB_REPOSITORY": repository, "PACKAGE_VERSION": version,
+            environment = {"SDK_E2E_LANE": lane, "GITHUB_REPOSITORY": repository, "PACKAGE_VERSION": version,
                            "GITHUB_REF": ref, "GITHUB_SHA": sha,
                            "GITHUB_EVENT_NAME": event_name, "GITHUB_EVENT_PATH": str(event),
                            "GITHUB_OUTPUT": str(output), "CALLER_TOKEN": "read-only-token"}
@@ -71,6 +71,17 @@ class PreflightTests(unittest.TestCase):
                 except SystemExit as error:
                     status = error.code
             return status, output.read_text() if output.exists() else "", calls, stderr.getvalue()
+
+    def test_previous_tag_uses_the_same_preflight_and_rejects_next(self):
+        for event in ("release", "workflow_dispatch"):
+            status, output, _, _ = self.run_preflight(lane="previous", event_name=event,
+                                                       version="4.5.2", ref="refs/tags/v4.5.2")
+            self.assertEqual((status, output), (0, "version=4.5.2\n"))
+        for lane in ("next", "main", ""):
+            status, _, calls, _ = self.run_preflight(lane=lane)
+            self.assertNotEqual(status, 0)
+            self.assertFalse(calls)
+        self.assertIn("lane: ${{ inputs.lane }}", WORKFLOW)
 
     def test_all_approved_repositories_pass_release_and_manual_retry(self):
         for repository in REPOSITORIES:

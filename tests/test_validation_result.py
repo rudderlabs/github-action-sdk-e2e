@@ -46,6 +46,47 @@ class BundleTests(unittest.TestCase):
                        "artifact": {"source_tree": "b" * 40}, "delivery_passed": True,
                        "resources_destroyed": True, "cleanup_verified": True}
 
+    def test_lane_and_module_must_match_even_at_the_same_version(self):
+        result.identity(self.report, self.run, self.selected, "go")
+        selected = dict(self.selected, lane="next")
+        report = dict(self.report, lane="next", major=5, branch="v5.0.0", package="github.com/rudderlabs/analytics-go/v5",
+                      skipped_cases=[{"case": "TestIngestionRecovery/legacy-400", "requires": "legacy-retry"}])
+        result.identity(report, self.run, selected, "go")
+        for invalid in (self.report, dict(report, lane="current"), dict(report, skipped_cases=None),
+                        dict(report, package=self.report["package"])):
+            with self.assertRaises(ValueError):
+                result.identity(invalid, self.run, selected, "go")
+        with self.assertRaises(ValueError):
+            result.identity(dict(self.report, lane="next"), self.run, self.selected, "go")
+
+    def test_only_legacy_current_reports_can_omit_major(self):
+        result.identity(self.report, self.run, self.selected, "go")
+        for field, value in (("lane", "current"), ("branch", "master"), ("skipped_cases", [])):
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, "major"):
+                result.identity(dict(self.report, **{field: value}), self.run, self.selected, "go")
+
+    def test_consistent_current_report_must_match_requested_major(self):
+        report = dict(self.report, lane="current", branch="master", major=4, version="4.5.2", skipped_cases=[])
+        result.identity(report, self.run, dict(self.selected, sdk_major="4"), "go")
+        with self.assertRaisesRegex(ValueError, "major does not match"):
+            result.identity(report, self.run, dict(self.selected, sdk_major="5"), "go")
+
+    def test_go_rotation_checks_source_and_published_results(self):
+        for lane, major, branch in (("current", 5, "main"), ("previous", 4, "main-v4")):
+            selected = dict(self.selected, lane=lane, sdk_major=str(major))
+            report = dict(self.report, lane=lane, branch=branch, major=major, skipped_cases=[],
+                          package=f"github.com/rudderlabs/analytics-go/v{major}", version="4.5.2")
+            result.identity(report, self.run, selected, "go")
+            for invalid in (dict(report, branch="main-v5"), dict(report, major=9-major),
+                            dict(report, package=f"github.com/rudderlabs/analytics-go/v{9-major}")):
+                with self.assertRaises(ValueError):
+                    result.identity(invalid, self.run, selected, "go")
+            selected["package_version"] = f"v{major}.0.1"
+            report.update(selection="published", version=f"{major}.0.1", artifact=PUBLISHED_EVIDENCE["go"])
+            result.identity(report, self.run, selected, "go")
+            with self.assertRaises(ValueError):
+                result.identity(dict(report, version="3.0.1"), self.run, selected, "go")
+
     def package(self):
         data = b"exact tested native package"
         self.report["artifact"].update(package_file="candidate.tgz", package_sha256=hashlib.sha256(data).hexdigest(),
