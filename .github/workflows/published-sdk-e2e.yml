@@ -153,7 +153,7 @@ jobs:
         id: e2e
         continue-on-error: true
         # Do not use ./ (that resolves in the SDK caller).
-        uses: rudderlabs/github-action-sdk-e2e@eac7ad939f2ae7831c8689b9f8f95daa05eec942 # feat: verify current and next go sdk validation results (#24)
+        uses: rudderlabs/github-action-sdk-e2e@0b7674cfe007eb737ff922baf0cc687d77d1ac30 # feat: verify current and next go sdk validation results (#24)
         with:
           token: ${{ steps.token.outputs.token }}
           lane: ${{ inputs.lane }}
