@@ -47,7 +47,7 @@ jobs:
       outcome: ${{ steps.e2e.outcome }}
     steps:
       - name: Harden the runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
       - name: Verify published release and inherited caller identity
@@ -140,7 +140,7 @@ jobs:
           fi
       - name: Create a central validation token
         id: token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ inputs.release-app-client-id }}
           app-id: ${{ inputs.release-app-id }}
@@ -153,7 +153,7 @@ jobs:
         id: e2e
         continue-on-error: true
         # Do not use ./ (that resolves in the SDK caller).
-        uses: rudderlabs/github-action-sdk-e2e@eac7ad939f2ae7831c8689b9f8f95daa05eec942 # feat: verify current and next go sdk validation results (#24)
+        uses: rudderlabs/github-action-sdk-e2e@0b7674cfe007eb737ff922baf0cc687d77d1ac30 # feat: verify current and next go sdk validation results (#24)
         with:
           token: ${{ steps.token.outputs.token }}
           lane: ${{ inputs.lane }}
@@ -169,7 +169,7 @@ jobs:
     permissions: {}
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
 
